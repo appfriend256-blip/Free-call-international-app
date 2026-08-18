@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>কানেক্ট নাও - প্রাইভেট অডিও কল</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-900 text-white font-sans h-screen flex flex-col justify-between">
+
+    <!-- 1. Registration / Login Screen -->
+    <div id="auth-screen" class="flex flex-col items-center justify-center h-full p-6">
+        <div class="bg-gray-800 p-8 rounded-2xl shadow-2xl w-full max-w-md text-center border border-gray-700">
+            <div class="mb-6">
+                <i class="fa-solid fa-phone-volume text-5xl text-blue-500 mb-3"></i>
+                <h1 class="text-2xl font-bold">কানেক্ট নাও</h1>
+                <p class="text-gray-400 text-sm">নাম এবং পাসওয়ার্ড দিয়ে প্রবেশ করুন</p>
+            </div>
+            <input type="text" id="username-input" placeholder="আপনার নাম লিখুন..." class="w-full px-4 py-3 bg-gray-900 border border-gray-700 rounded-xl mb-3 text-white focus:outline-none focus:border-blue-500">
+            <input type="password" id="password-input" placeholder="নতুন পাসওয়ার্ড দিন..." class="w-full px-4 py-3 bg-gray-900 border border-gray-700 rounded-xl mb-3 text-white focus:outline-none focus:border-blue-500">
+            <input type="password" id="confirm-password-input" placeholder="কনফার্ম পাসওয়ার্ড দিন..." class="w-full px-4 py-3 bg-gray-900 border border-gray-700 rounded-xl mb-4 text-white focus:outline-none focus:border-blue-500">
+            <button onclick="registerOrLoginUser()" class="w-full bg-blue-600 hover:bg-blue-700 py-3 rounded-xl font-semibold transition duration-200">অ্যাপে প্রবেশ করুন</button>
+            <p class="text-xs text-gray-500 mt-4">* প্রতি ৭ দিন পর সার্ভার পরিষ্কার করার জন্য নতুন করে রেজিস্ট্রেশন করতে হবে।</p>
+        </div>
+    </div>
+
+    <!-- 2. Dashboard View -->
+    <div id="dashboard-screen" class="hidden flex flex-col h-full">
+        <header class="bg-gray-800 p-4 flex justify-between items-center border-b border-gray-700">
+            <div class="flex items-center space-x-3">
+                <i class="fa-solid fa-phone-volume text-blue-500 text-xl"></i>
+                <span id="profile-display-name" class="font-bold text-lg">নাম</span>
+            </div>
+            <button onclick="logout()" class="text-red-400 text-sm"><i class="fa-solid fa-right-from-bracket"></i> লক / প্রস্থান</button>
+        </header>
+
+        <div class="flex-1 overflow-y-auto p-4 space-y-4">
+            <h2 class="text-sm font-semibold text-gray-400 uppercase tracking-wider">অনলাইন ব্যবহারকারী ও কল লিস্ট</h2>
+            <div id="users-list" class="space-y-2">
+                <!-- Dynamic Users -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Incoming Call Modal -->
+    <div id="incoming-call-modal" class="hidden fixed inset-0 bg-black bg-opacity-80 flex flex-col items-center justify-center z-50 p-4">
+        <div class="bg-gray-800 p-6 rounded-2xl text-center max-w-sm w-full border border-gray-700 animate-pulse">
+            <h3 class="text-gray-400 text-sm mb-2">ইনকামিং কল...</h3>
+            <p id="caller-name-display" class="text-2xl font-bold mb-6">ব্যবহারকারী</p>
+            <div class="flex justify-space space-x-4">
+                <button onclick="rejectCall()" class="flex-1 bg-red-600 hover:bg-red-700 py-3 rounded-xl font-semibold"><i class="fa-solid fa-phone-slash"></i> কাটুন</button>
+                <button onclick="acceptCall()" class="flex-1 bg-green-600 hover:bg-green-700 py-3 rounded-xl font-semibold"><i class="fa-solid fa-phone"></i> ধরুন</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Ongoing Call Screen -->
+    <div id="call-screen" class="hidden flex flex-col items-center justify-between h-full p-8 bg-gradient-to-b from-gray-900 to-gray-800">
+        <div class="text-center mt-10">
+            <h2 id="active-call-name" class="text-3xl font-bold mb-2">কথা হচ্ছে...</h2>
+            <p id="call-status-timer" class="text-blue-400 font-mono text-lg">কানেক্টিং...</p>
+            <p id="remote-mute-status" class="text-yellow-400 text-sm mt-2 hidden"><i class="fa-solid fa-microphone-slash"></i> অপর পক্ষ মিউট করা</p>
+        </div>
+
+        <div class="flex flex-wrap justify-center gap-6 my-auto">
+            <button onclick="toggleMute()" id="mute-btn" class="w-16 h-16 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center text-xl"><i class="fa-solid fa-microphone"></i></button>
+            <button onclick="toggleSpeaker()" id="speaker-btn" class="w-16 h-16 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center text-xl"><i class="fa-solid fa-volume-high"></i></button>
+            <button onclick="endCall()" class="w-16 h-16 rounded-full bg-red-600 hover:bg-red-700 flex items-center justify-center text-xl"><i class="fa-solid fa-phone-slash"></i></button>
+        </div>
+    </div>
+
+    <!-- Hidden Audio Element -->
+    <audio id="remote-audio" autoplay playsinline></audio>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/7.20.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/7.20.0/firebase-database.js"></script>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyDb6B5ApA4W-wwk9tuoyl2rBkxpUideN2s",
+            authDomain: "business-mart-ce95b.firebaseapp.com",
+            databaseURL: "https://business-mart-ce95b-default-rtdb.firebaseio.com",
+            projectId: "business-mart-ce95b",
+            storageBucket: "business-mart-ce95b.firebasestorage.app",
+            messagingSenderId: "170861890839",
+            appId: "1:170861890839:web:a4b5f76880e451f4533b52",
+            measurementId: "G-MPWRDJSKY0"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let currentUser = null;
+        let currentUserId = null;
+        let localStream = null;
+        let peerConnection = null;
+        let currentCallId = null;
+        let isMuted = false;
+        let isSpeakerOn = false;
+        let callTimerInterval = null;
+        let callSeconds = 0;
+
+        const servers = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+        };
+
+        // Check Local Storage on load for existing session & 7-day validity
+        window.onload = function() {
+            const savedUser = localStorage.getItem('connect_now_user');
+            const savedId = localStorage.getItem('connect_now_id');
+            const regTime = localStorage.getItem('connect_now_time');
+
+            if (savedUser && savedId && regTime) {
+                const currentTime = Date.now();
+                const sevenDaysInMillis = 7 * 24 * 60 * 60 * 1000;
+
+                // If 7 days have passed, clear storage to keep server free
+                if (currentTime - regTime > sevenDaysInMillis) {
+                    localStorage.clear();
+                    alert('আপনার ৭ দিনের মেয়াদ শেষ হয়েছে। দয়া করে নতুন করে রেজিস্ট্রেশন করুন।');
+                } else {
+                    currentUser = savedUser;
+                    currentUserId = savedId;
+                    document.getElementById('username-input').value = currentUser;
+                }
+            }
+        };
+
+        function registerOrLoginUser() {
+            const name = document.getElementById('username-input').value.trim();
+            const password = document.getElementById('password-input').value;
+            const confirmPassword = document.getElementById('confirm-password-input').value;
+
+            if (!name || !password) {
+                alert('দয়া করে নাম এবং পাসওয়ার্ড উভয়ই দিন');
+                return;
+            }
+
+            if (password !== confirmPassword) {
+                alert('পাসওয়ার্ড দুটি মিলছে না!');
+                return;
+            }
+
+            if (!currentUserId) {
+                currentUserId = 'user_' + Math.random().toString(36).substr(2, 9);
+            }
+            currentUser = name;
+
+            // Save session with timestamp for 7-day expiration check
+            localStorage.setItem('connect_now_user', currentUser);
+            localStorage.setItem('connect_now_id', currentUserId);
+            localStorage.setItem('connect_now_pass', password);
+            localStorage.setItem('connect_now_time', Date.now());
+
+            db.ref('users/' + currentUserId).set({
+                name: currentUser,
+                password: password,
+                status: 'online',
+                lastSeen: Date.now()
+            });
+
+            db.ref('users/' + currentUserId).onDisconnect().remove();
+
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('dashboard-screen').classList.remove('hidden');
+            document.getElementById('profile-display-name').innerText = currentUser;
+
+            loadUsers();
+            listenForIncomingCalls();
+        }
+
+        function loadUsers() {
+            db.ref('users').on('value', (snapshot) => {
+                const usersList = document.getElementById('users-list');
+                usersList.innerHTML = '';
+                snapshot.forEach((childSnapshot) => {
+                    const user = childSnapshot.val();
+                    const userId = childSnapshot.key;
+
+                    if (userId !== currentUserId) {
+                        usersList.innerHTML += `
+                            <div class="bg-gray-800 p-4 rounded-xl flex justify-between items-center border border-gray-700">
+                                <span>${user.name}</span>
+                                <button onclick="startCall('${userId}', '${user.name}')" class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded-lg text-sm font-semibold"><i class="fa-solid fa-phone"></i> কল করুন</button>
+                            </div>
+                        `;
+                    }
+                });
+            });
+        }
+
+        async function initLocalStream() {
+            if (!localStream) {
+                try {
+                    localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                } catch (error) {
+                    alert('মাইক্রোফোন পার미শন পাওয়া যায়নি!');
+                }
+            }
+        }
+
+        async function startCall(targetId, targetName) {
+            await initLocalStream();
+            currentCallId = currentUserId + '_' + targetId;
+            document.getElementById('active-call-name').innerText = targetName;
+            document.getElementById('call-status-timer').innerText = 'কানেক্টিং...';
+            document.getElementById('dashboard-screen').classList.add('hidden');
+            document.getElementById('call-screen').classList.remove('hidden');
+
+            peerConnection = new RTCPeerConnection(servers);
+            localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+
+            peerConnection.ontrack = (event) => {
+                document.getElementById('remote-audio').srcObject = event.streams[0];
+                startTimer();
+            };
+
+            peerConnection.onicecandidate = (event) => {
+                if (event.candidate) {
+                    db.ref('calls/' + currentCallId + '/candidate').push(event.candidate.toJSON());
+                }
+            };
+
+            const offer = await peerConnection.createOffer();
+            await peerConnection.setLocalDescription(offer);
+
+            db.ref('calls/' + currentCallId).set({
+                caller: currentUserId,
+                callerName: currentUser,
+                callee: targetId,
+                offer: { type: offer.type, sdp: offer.sdp },
+                status: 'ringing'
+            });
+
+            db.ref('calls/' + currentCallId + '/answer').on('value', async (snapshot) => {
+                const answer = snapshot.val();
+                if (answer && !peerConnection.currentRemoteDescription) {
+                    await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+                }
+            });
+
+            db.ref('calls/' + currentCallId + '/candidate').on('child_added', (snapshot) => {
+                const candidate = new RTCIceCandidate(snapshot.val());
+                if (peerConnection) {
+                    peerConnection.addIceCandidate(candidate);
+                }
+            });
+        }
+
+        function listenForIncomingCalls() {
+            db.ref('calls').orderByChild('callee').equalTo(currentUserId).on('value', (snapshot) => {
+                snapshot.forEach((childSnapshot) => {
+                    const callData = childSnapshot.val();
+                    if (callData && callData.status === 'ringing') {
+                        currentCallId = childSnapshot.key;
+                        document.getElementById('caller-name-display').innerText = callData.callerName;
+                        document.getElementById('incoming-call-modal').classList.remove('hidden');
+                    }
+                });
+            });
+        }
+
+        async function acceptCall() {
+            document.getElementById('incoming-call-modal').classList.add('hidden');
+            await initLocalStream();
+            
+            document.getElementById('dashboard-screen').classList.add('hidden');
+            document.getElementById('call-screen').classList.remove('hidden');
+            document.getElementById('call-status-timer').innerText = 'কথা শুরু হয়েছে';
+
+            peerConnection = new RTCPeerConnection(servers);
+            localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+
+            peerConnection.ontrack = (event) => {
+                document.getElementById('remote-audio').srcObject = event.streams[0];
+                startTimer();
+            };
+
+            peerConnection.onicecandidate = (event) => {
+                if (event.candidate) {
+                    db.ref('calls/' + currentCallId + '/candidate').push(event.candidate.toJSON());
+                }
+            };
+
+            const callRef = db.ref('calls/' + currentCallId);
+            callRef.once('value', async (snapshot) => {
+                const callData = snapshot.val();
+                await peerConnection.setRemoteDescription(new RTCSessionDescription(callData.offer));
+                const answer = await peerConnection.createAnswer();
+                await peerConnection.setLocalDescription(answer);
+
+                callRef.update({
+                    answer: { type: answer.type, sdp: answer.sdp },
+                    status: 'connected'
+                });
+            });
+
+            callRef.child('candidate').on('child_added', (snapshot) => {
+                const candidate = new RTCIceCandidate(snapshot.val());
+                if (peerConnection) {
+                    peerConnection.addIceCandidate(candidate);
+                }
+            });
+        }
+
+        function rejectCall() {
+            db.ref('calls/' + currentCallId).update({ status: 'rejected' });
+            document.getElementById('incoming-call-modal').classList.add('hidden');
+        }
+
+        function endCall() {
+            if (currentCallId) {
+                db.ref('calls/' + currentCallId).remove();
+            }
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+                localStream = null;
+            }
+            clearInterval(callTimerInterval);
+            callSeconds = 0;
+            document.getElementById('call-screen').classList.add('hidden');
+            document.getElementById('dashboard-screen').classList.remove('hidden');
+            location.reload();
+        }
+
+        function toggleMute() {
+            if (localStream) {
+                isMuted = !isMuted;
+                localStream.getAudioTracks()[0].enabled = !isMuted;
+                const muteBtn = document.getElementById('mute-btn');
+                muteBtn.innerHTML = isMuted ? '<i class="fa-solid fa-microphone-slash"></i>' : '<i class="fa-solid fa-microphone"></i>';
+                muteBtn.classList.toggle('bg-red-600', isMuted);
+                
+                if (currentCallId) {
+                    db.ref('calls/' + currentCallId + '/muted/' + currentUserId).set(isMuted);
+                }
+            }
+        }
+
+        function toggleSpeaker() {
+            isSpeakerOn = !isSpeakerOn;
+            const speakerBtn = document.getElementById('speaker-btn');
+            speakerBtn.classList.toggle('bg-blue-600', isSpeakerOn);
+            alert(isSpeakerOn ? 'লাউডস্পিকার অন করা হয়েছে' : 'ইয়ারস্পিকার অন করা হয়েছে');
+        }
+
+        function startTimer() {
+            if (callTimerInterval) return;
+            callTimerInterval = setInterval(() => {
+                callSeconds++;
+                let mins = Math.floor(callSeconds / 60).toString().padStart(2, '0');
+                let secs = (callSeconds % 60).toString().padStart(2, '0');
+                document.getElementById('call-status-timer').innerText = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        function logout() {
+            if (currentUserId) {
+                db.ref('users/' + currentUserId).remove();
+            }
+            localStorage.clear();
+            location.reload();
+        }
+    </script>
+</body>
+</html>
